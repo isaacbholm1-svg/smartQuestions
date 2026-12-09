@@ -5,7 +5,7 @@ window.SQ = window.SQ || {};
   const { esc, icon } = SQ.ui;
   const t = (...a) => SQ.t(...a);
 
-  SQ.version = '1.0.0';
+  SQ.version = '1.1.0';
 
   const ROUTES = [
     [/^\/setup$/, 'setup', null],
@@ -13,7 +13,7 @@ window.SQ = window.SQ || {};
     [/^\/new$/, 'create', 'create'],
     [/^\/settings$/, 'settings', 'settings'],
     [/^\/set\/([\w-]+)$/, 'set', 'home'],
-    [/^\/set\/([\w-]+)\/(quiz|flashcards|practice|summary|chat)$/, 'mode', 'home'],
+    [/^\/set\/([\w-]+)\/(quiz|flashcards|words|practice|summary|chat)$/, 'mode', 'home'],
   ];
 
   const NAV = [

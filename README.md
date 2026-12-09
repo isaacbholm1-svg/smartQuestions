@@ -17,6 +17,9 @@
 - 🎯 **Quiz** – flervalsfrågor med förklaringar, poäng och genomgång av dina fel.
 - 🃏 **Flashcards** – vändkort med ledtrådar och repetition av de kort du inte kan (Leitner-lådor).
 - ✏️ **Öva på uppgifter** – AI:n läser bokens uppgifter och skapar *nya, liknande* uppgifter med andra siffror. Interaktiva svar: tal (med `3,5` eller `3.5`), flerval, sant/falskt, lucktext, kortsvar och förklaringsuppgifter som AI:n rättar. Ledtrådar, steg-för-steg-lösningar och "Försök igen".
+- 🔤 **Glosor** – fota en glosa-lista eller klistra in den (`artificial artificiell`, `intelligence intelligens` på raden under, eller `ord - översättning`). Öva med glosekort, skrivförhör (förlåter små stavfel och saknat "att"), flerval och "Para ihop" mot klockan. Uppläsning av orden, valfri riktning och "Öva på de jag missade". AI:n kan hitta på fler glosor som passar temat.
+- 💡 **Hitta på nya frågor** – välj *Nära boken*, *Blandat* eller *Hitta på nya*. Appen kommer ihåg vilka frågor du redan haft och upprepar dem aldrig. Knappen "Fortsätt – nya frågor" skapar en ny omgång direkt.
+- 🔥 **Streak** – se hur många dagar i rad du pluggat.
 - 📝 **Sammanfattning** – det viktigaste, ordlista och plugg-tips. Går att skriva ut.
 - 💬 **Fråga boken** – chatta med en AI-lärare om just ditt material.
 - 🌍 **Svenska och engelska** (lätt att lägga till fler språk), plus val av språk på frågorna – t.ex. "Samma som boken" när du pluggar ett främmande språk.
@@ -52,6 +55,9 @@ API-nyckeln och dina studieuppsättningar sparas bara i din webbläsare. Fotona 
 - 🎯 **Quiz** – multiple choice with explanations, scoring and a review of your mistakes.
 - 🃏 **Flashcards** – flip cards with hints and spaced repetition of the cards you don't know yet.
 - ✏️ **Practise exercises** – the AI reads the book's exercises and creates *new, similar* ones with different numbers. Interactive answers: numbers (accepts `3,5` and `3.5`), multiple choice, true/false, fill in the blank, short answer and open "explain" questions graded by the AI. Hints, step-by-step solutions and "Try again".
+- 🔤 **Word lists (glosor)** – photograph a vocabulary list or paste it (`artificial artificiell`, `intelligence intelligens` on the next line, or `word - translation`). Practise with flashcards, a writing test (forgives small typos and a missing "to"/"att"), multiple choice and a timed matching game. Read-aloud pronunciation, choice of direction and "practise the ones I missed". The AI can invent more words that fit the theme.
+- 💡 **Invent new questions** – choose *Close to the book*, *Mixed* or *Invent new*. The app remembers the questions you already had and never repeats them. "Keep going – new questions" starts a fresh round straight away.
+- 🔥 **Streak** – how many days in a row you've studied.
 - 📝 **Summary** – key points, glossary and study tips. Printable.
 - 💬 **Ask the book** – chat with an AI tutor about your material.
 - 🌍 **Swedish and English** UI (easy to add more), plus a separate setting for the language of the generated material.
@@ -81,7 +87,8 @@ js/ui.js              Icons, toasts, dialogs, image compression, confetti
 js/storage.js         Settings + study sets (localStorage), photos (IndexedDB)
 js/gemini.js          Google Gemini API client, prompts, JSON schemas, answer checking
 js/demo.js            Demo/example content
-js/views/*.js         Screens: setup, home, create, set, modes (quiz/flashcards/practice/summary/chat), settings
+js/words.js           Word-list parsing, lenient answer checking, pronunciation
+js/views/*.js         Screens: setup, home, create, set, modes (quiz/flashcards/practice/summary/chat), words, settings
 js/app.js             Router, theme, navigation
 assets/               Logo and app icons
 manifest.webmanifest, sw.js   Installable app + offline shell

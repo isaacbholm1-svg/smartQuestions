@@ -155,7 +155,45 @@ window.SQ = window.SQ || {};
     },
   };
 
+  // English ↔ Swedish technology vocabulary (the example the "Glosor" mode is built around)
+  const TECH = [
+    ['artificial', 'artificiell', 'Artificial light is not from the sun.'],
+    ['intelligence', 'intelligens', 'Artificial intelligence can recognise faces.'],
+    ['computer', 'dator', 'I do my homework on the computer.'],
+    ['screen', 'skärm', 'The screen is too bright.'],
+    ['keyboard', 'tangentbord', 'My keyboard has a broken key.'],
+    ['device', 'enhet, apparat', 'Turn off every device before bed.'],
+    ['research', 'forskning', 'Scientists do research on new medicine.'],
+    ['development', 'utveckling', 'The development of phones has been fast.'],
+    ['knowledge', 'kunskap', 'Knowledge is power.'],
+    ['to improve', 'att förbättra', 'I want to improve my English.'],
+    ['reliable', 'pålitlig', 'This old car is very reliable.'],
+    ['network', 'nätverk', 'The school network is down today.'],
+  ];
+  const TECH_MORE = [
+    ['software', 'programvara, mjukvara', 'You need to install new software.'],
+    ['algorithm', 'algoritm', 'The algorithm decides what videos you see.'],
+    ['memory', 'minne', 'My phone is running out of memory.'],
+    ['battery', 'batteri', 'The battery lasts all day.'],
+    ['update', 'uppdatering', 'There is a new update for the app.'],
+    ['password', 'lösenord', 'Never share your password.'],
+    ['to download', 'att ladda ner', 'Can I download the file?'],
+    ['wireless', 'trådlös', 'The headphones are wireless.'],
+    ['robot', 'robot', 'The robot cleans the floor.'],
+    ['to invent', 'att uppfinna', 'Who invented the telephone?'],
+    ['data', 'data, uppgifter', 'The app collects a lot of data.'],
+    ['screenshot', 'skärmdump', 'Send me a screenshot of the error.'],
+  ];
+  const WORDS = {
+    sv: { title: 'Engelska glosor – Teknik', subject: 'Engelska', level: 'Åk 8', from: 'Engelska', to: 'Svenska',
+      summary: 'Glosor om teknik och artificiell intelligens från kapitel 5.', goal: 'Kunna alla glosor till glosförhöret på fredag.' },
+    en: { title: 'Swedish words – Technology', subject: 'Swedish', level: 'Grade 8', from: 'English', to: 'Swedish',
+      summary: 'Technology and artificial intelligence vocabulary from chapter 5.', goal: 'Know all the words for Friday\'s vocabulary test.' },
+  };
+  const toPairs = (list) => list.map(([term, translation, example]) => ({ term, translation, example }));
+
   const data = () => DATA[SQ.store.settings.lang] || DATA.en;
+  const words = () => WORDS[SQ.store.settings.lang] || WORDS.en;
   const copy = (x) => JSON.parse(JSON.stringify(x));
 
   function delay(ms, signal) {
@@ -170,7 +208,21 @@ window.SQ = window.SQ || {};
 
     async analyze(input, signal) {
       await delay(1800, signal);
-      return copy(data().analysis);
+      if ((input.images || []).some((im) => im.type === 'words')) {
+        const w = words();
+        return { title: w.title, subject: w.subject, emoji: '🔤', bookLanguage: 'English', summary: w.summary, topics: [], keyFacts: [], content: '', exercises: [],
+          vocabFrom: w.from, vocabTo: w.to, vocabulary: toPairs(TECH).map(({ term, translation }) => ({ term, translation })) };
+      }
+      return { ...copy(data().analysis), vocabulary: [] };
+    },
+
+    /** Demo "invent more words": returns words the set does not have yet. */
+    async words(set, signal) {
+      await delay(1100, signal);
+      const have = new Set(((set.words && set.words.pairs) || []).map((p) => p.term.toLowerCase()));
+      const w = words();
+      const pick = [...TECH, ...TECH_MORE].filter(([term]) => !have.has(term)).slice(0, 8);
+      return { from: w.from, to: w.to, pairs: toPairs(pick) };
     },
 
     async get(kind, signal) {
@@ -184,9 +236,20 @@ window.SQ = window.SQ || {};
     },
 
     /** A complete, ready-to-use study set built from the demo content. */
-    createExampleSet() {
-      const d = copy(data());
+    createExampleSet(kind) {
       const now = Date.now();
+      if (kind === 'words') {
+        const w = words();
+        return SQ.store.normalize({
+          id: SQ.ui.uid(), createdAt: now, updatedAt: now, example: true,
+          title: w.title, subject: w.subject, level: w.level, description: '', goal: w.goal, emoji: '🔤',
+          analysis: { title: w.title, subject: w.subject, summary: w.summary, topics: [], keyFacts: [], content: '', exercises: [] },
+          words: { from: w.from, to: w.to, dir: 'ab', pairs: toPairs(TECH).map((p) => ({ id: SQ.ui.uid(), ...p, box: 1 })) },
+          thumbs: [], pageTypes: [], imageCount: 0,
+          quiz: null, flashcards: null, practice: null, summary: null, chat: [],
+        });
+      }
+      const d = copy(data());
       return SQ.store.normalize({
         id: SQ.ui.uid(),
         createdAt: now, updatedAt: now,

@@ -370,7 +370,7 @@ details.inline > summary::after { font-size: 1rem; margin-left: .3rem; }
 .set-head { display: flex; gap: 1rem; align-items: center; margin-bottom: 1.4rem; flex-wrap: wrap; }
 .set-head h1 { margin: 0; word-break: break-word; }
 .set-head p { margin: .2rem 0 0; }
-.mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: .9rem; margin-bottom: 1.4rem; }
+.mode-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .9rem; margin-bottom: 1.4rem; }
 .mode-card {
   --mode: var(--accent);
   display: flex; flex-direction: column; gap: .25rem; text-decoration: none; color: var(--text);
@@ -523,6 +523,64 @@ input.is-wrong, textarea.is-wrong { border-color: var(--bad) !important; backgro
 .about { display: flex; gap: 1rem; align-items: center; }
 .about p { margin: .2rem 0 0; }
 
+/* ---------- Words / vocabulary ("glosor") ---------- */
+.dir-field { align-items: center; margin: 0 0 1.2rem; }
+.activity-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: .9rem; margin-bottom: 1.2rem; }
+.activity {
+  --mode: var(--accent);
+  display: flex; flex-direction: column; align-items: flex-start; gap: .2rem; text-align: left;
+  font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 1.1rem; cursor: pointer; box-shadow: var(--shadow); position: relative; overflow: hidden;
+  transition: transform .15s, box-shadow .15s, border-color .15s;
+}
+.activity::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--mode); }
+.activity:hover:not(:disabled) { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: color-mix(in srgb, var(--mode) 50%, var(--border)); }
+.activity:disabled { opacity: .5; cursor: not-allowed; }
+.word-prompt { display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap; margin: .4rem 0 1.4rem; text-align: center; }
+.word-big { font-size: clamp(1.6rem, 6vw, 2.4rem); font-weight: 800; letter-spacing: -.01em; line-height: 1.2; }
+.lang-tag { flex-basis: 100%; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+.speak { color: var(--accent-text); }
+.speak.sm { min-height: 32px; padding: .3rem; }
+.speak.sm .icon { width: 1rem; height: 1rem; }
+.fc-speak { position: absolute; bottom: .8rem; right: .8rem; background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.fc-back .fc-speak { color: var(--on-accent); background: rgba(255, 255, 255, .18); border-color: transparent; }
+.fc-face > div { display: flex; flex-direction: column; align-items: center; }
+.fc-example { margin: .9rem 0 0; font-style: italic; opacity: .85; font-size: 1rem; }
+.answer-line { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+.word-table td { vertical-align: middle; }
+.word-cell { display: flex; align-items: center; gap: .4rem; }
+.word-cell .example { display: block; font-style: italic; font-size: .8rem; }
+.word-list-card { margin-top: .5rem; }
+.preview { margin-bottom: .6rem; }
+.preview .ok-text, .preview .bad-text-plain { display: flex; gap: .35rem; align-items: center; font-weight: 700; }
+.bad-text-plain { color: var(--bad); }
+.preview-pairs { display: grid; grid-template-columns: auto auto 1fr; gap: .2rem .6rem; max-height: 220px; overflow: auto; background: var(--surface-2); border-radius: var(--radius-sm); padding: .7rem .9rem; font-size: .92rem; }
+.or { display: flex; align-items: center; gap: 1rem; color: var(--muted); font-weight: 700; margin: .4rem 0 1rem; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.wrong-words { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
+.wrong-words li { display: flex; align-items: center; gap: .6rem; padding: .4rem .6rem; background: var(--surface-2); border-radius: 10px; }
+.words-box > summary { margin-bottom: 0; }
+.words-box[open] > summary { margin-bottom: .6rem; }
+.words-box textarea { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .95rem; }
+
+/* Matching game */
+.match-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: .8rem; }
+.match-col { display: grid; gap: .6rem; align-content: start; }
+.tile {
+  font: inherit; font-weight: 700; font-size: 1.02rem; color: var(--text); min-height: 58px; padding: .6rem .8rem;
+  background: var(--surface); border: 2px solid var(--border); border-radius: 14px; cursor: pointer; word-break: break-word;
+  transition: border-color .15s, background .15s, transform .1s, opacity .3s;
+}
+.tile:hover:not(:disabled) { border-color: var(--accent); }
+.tile.selected { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.03); }
+.tile.matched { border-color: var(--good); background: var(--good-soft); color: var(--good); opacity: .55; cursor: default; animation: pop .3s; }
+.tile.nope { border-color: var(--bad); background: var(--bad-soft); animation: shake .35s; }
+
+/* Streak */
+.streak { display: inline-flex; align-items: center; gap: .35rem; margin-top: .5rem !important; font-weight: 700; font-size: .92rem; color: var(--warn); background: var(--warn-soft); padding: .3rem .75rem; border-radius: 99px; }
+.streak.done { color: #E8590C; }
+.streak span { font-weight: 600; color: var(--muted); }
+
 /* ---------- Small screens (kept last so it wins over the component rules) ---------- */
 @media (max-width: 720px) {
   .mode-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
@@ -530,6 +588,10 @@ input.is-wrong, textarea.is-wrong { border-color: var(--bad) !important; backgro
   .mode-desc { font-size: .82rem; }
   .set-emoji.xl { width: 3.4rem; height: 3.4rem; font-size: 1.9rem; }
   .intro-stats strong { font-size: 1.3rem; }
+  .activity-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+  .activity { padding: .9rem; }
+  .tile { font-size: .95rem; min-height: 52px; }
+  .dir-field .segmented button { padding: .45rem .6rem; font-size: .85rem; }
 }
 
 /* ---------- Motion & print ---------- */

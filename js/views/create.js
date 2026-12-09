@@ -7,7 +7,7 @@ window.SQ = window.SQ || {};
   SQ.views = SQ.views || {};
 
   const MAX_IMAGES = 10;
-  const TYPES = ['auto', 'info', 'exercises'];
+  const TYPES = ['auto', 'info', 'exercises', 'words'];
 
   SQ.views.create = function (main) {
     const images = []; // { id, dataUrl, thumb, base64, mime, type }
@@ -34,6 +34,7 @@ window.SQ = window.SQ || {};
         <div class="type-legend small muted">
           <span><b>${esc(t('create.type.info'))}</b> – ${esc(t('create.typeInfoHelp'))}</span>
           <span><b>${esc(t('create.type.exercises'))}</b> – ${esc(t('create.typeExHelp'))}</span>
+          <span><b>${esc(t('create.type.words'))}</b> – ${esc(t('create.typeWordsHelp'))}</span>
           <span><b>${esc(t('create.type.auto'))}</b> – ${esc(t('create.typeAutoHelp'))}</span>
         </div>
       </section>
@@ -56,6 +57,18 @@ window.SQ = window.SQ || {};
         <label class="field"><span>${esc(t('create.goal'))}</span>
           <textarea id="f-goal" rows="3" maxlength="2000" placeholder="${esc(t('create.goalPh'))}"></textarea></label>
       </section>
+
+      <details class="card words-box" data-words-box>
+        <summary>${icon('translate')} ${esc(t('create.wordsTitle'))} <em>${esc(t('common.optional'))}</em></summary>
+        <p class="muted small">${esc(t('create.wordsHelp'))}</p>
+        <div class="grid-2">
+          <label class="field"><span>${esc(t('words.fromLang'))}</span><input id="f-from" maxlength="30" list="langs" placeholder="${esc(t('words.fromPh'))}"></label>
+          <label class="field"><span>${esc(t('words.toLang'))}</span><input id="f-to" maxlength="30" list="langs" placeholder="${esc(t('words.toPh'))}"></label>
+        </div>
+        <datalist id="langs">${t('words.langList').split('|').map((l) => `<option value="${esc(l)}">`).join('')}</datalist>
+        <textarea id="f-words" rows="7" spellcheck="false" placeholder="${esc(t('words.listPh'))}"></textarea>
+        <p class="small" data-words-count></p>
+      </details>
 
       <div class="sticky-actions">
         <button class="btn primary lg block" data-analyze>${icon('sparkle')} ${esc(t('create.analyze'))}</button>
@@ -129,14 +142,49 @@ window.SQ = window.SQ || {};
     };
     document.addEventListener('paste', onPaste);
 
+    const wordsEl = main.querySelector('#f-words');
+    wordsEl.addEventListener('input', () => {
+      const n = SQ.words.parse(wordsEl.value).length;
+      main.querySelector('[data-words-count]').textContent = wordsEl.value.trim() ? t('words.found', { n }) : '';
+    });
+
     main.querySelector('[data-analyze]').addEventListener('click', async () => {
       const val = (id) => main.querySelector(id).value.trim();
+      const typedWords = SQ.words.parse(wordsEl.value).map((p) => ({ id: SQ.ui.uid(), ...p, example: '', box: 1 }));
       const input = {
         title: val('#f-title'), subject: val('#f-subject'), level: val('#f-level'),
         description: val('#f-desc'), goal: val('#f-goal'),
         images: images.map(({ base64, mime, type }) => ({ base64, mime, type })),
       };
       if (processing) { toast(t('create.stillProcessing'), 'info'); return; }
+      const makeSet = (analysis) => {
+        const now = Date.now();
+        const vocab = (analysis.vocabulary || []).map((v) => ({ id: SQ.ui.uid(), term: v.term, translation: v.translation, example: '', box: 1 }));
+        const allWords = [...vocab, ...typedWords.filter((w) => !vocab.some((v) => v.term.toLowerCase() === w.term.toLowerCase()))];
+        return SQ.store.normalize({
+          id: SQ.ui.uid(), createdAt: now, updatedAt: now,
+          title: input.title || analysis.title || (allWords.length ? t('words.defaultTitle') : t('create.untitled')),
+          subject: input.subject || analysis.subject || '',
+          level: input.level, description: input.description, goal: input.goal,
+          emoji: analysis.emoji || (allWords.length ? '🔤' : '📘'),
+          analysis,
+          words: allWords.length ? { from: val('#f-from') || analysis.vocabFrom || '', to: val('#f-to') || analysis.vocabTo || '', dir: 'ab', pairs: allWords } : null,
+          thumbs: images.map((im) => im.thumb),
+          pageTypes: images.map((im) => im.type),
+          imageCount: images.length,
+          quiz: null, flashcards: null, practice: null, summary: null, chat: [],
+        });
+      };
+
+      // Only a typed word list: no AI needed, go straight to the vocabulary practice.
+      if (typedWords.length && !input.images.length && !input.description && !input.goal) {
+        const set = makeSet({ title: '', subject: input.subject, summary: '', topics: [], keyFacts: [], content: '', exercises: [], vocabulary: [] });
+        if (!SQ.store.saveSet(set)) return;
+        toast(t('words.saved', { n: typedWords.length }), 'success');
+        location.hash = `#/set/${set.id}/words`;
+        return;
+      }
+
       if (!input.images.length && !input.description && !input.goal && !input.title) {
         toast(t('create.needSomething'), 'error');
         return;
@@ -154,25 +202,13 @@ window.SQ = window.SQ || {};
       }
       if (SQ.ai.isDemo()) toast(t('demo.usedExample'), 'info', 5000);
 
-      const now = Date.now();
-      const set = SQ.store.normalize({
-        id: SQ.ui.uid(), createdAt: now, updatedAt: now,
-        title: input.title || analysis.title || t('create.untitled'),
-        subject: input.subject || analysis.subject || '',
-        level: input.level, description: input.description, goal: input.goal,
-        emoji: analysis.emoji || '📘',
-        analysis,
-        thumbs: images.map((im) => im.thumb),
-        pageTypes: images.map((im) => im.type),
-        imageCount: images.length,
-        quiz: null, flashcards: null, practice: null, summary: null, chat: [],
-      });
+      const set = makeSet(analysis);
       if (!SQ.store.saveSet(set)) return;
       if (images.length) {
         SQ.store.images.put(set.id, images.map(({ base64, mime, type, dataUrl }) => ({ base64, mime, type, dataUrl })))
           .catch(() => toast(t('errors.imagesNotSaved'), 'info'));
       }
-      toast(t('create.ready'), 'success');
+      toast(set.words && analysis.vocabulary && analysis.vocabulary.length ? t('create.readyWords', { n: analysis.vocabulary.length }) : t('create.ready'), 'success');
       location.hash = `#/set/${set.id}`;
     });
 

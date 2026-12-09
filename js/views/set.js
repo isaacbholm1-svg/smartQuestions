@@ -18,6 +18,11 @@ window.SQ = window.SQ || {};
         const cards = set.flashcards.cards;
         return t('set.nCards', { n: cards.length, m: cards.filter((c) => (c.box || 1) >= 4).length });
       }
+      case 'words': {
+        if (!set.words || !set.words.pairs.length) return t('set.addWords');
+        const p = set.words.pairs;
+        return t('set.nWords', { n: p.length, m: p.filter((x) => (x.box || 1) >= 4).length });
+      }
       case 'practice':
         return set.practice ? t('set.nExercises', { n: set.practice.exercises.length }) : t('set.notCreated');
       case 'summary':

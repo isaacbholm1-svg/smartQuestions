@@ -5,6 +5,7 @@ window.SQ = window.SQ || {};
 
   const KEY_SETTINGS = 'sq.settings.v1';
   const KEY_SETS = 'sq.sets.v1';
+  const KEY_ACTIVITY = 'sq.activity.v1';
 
   const DEFAULTS = {
     lang: null,                 // 'sv' | 'en' (detected on first run)
@@ -19,6 +20,8 @@ window.SQ = window.SQ || {};
     models: [],                 // cached list from the API
     defaultCount: 10,
     defaultDifficulty: 'mixed', // 'easy' | 'medium' | 'hard' | 'mixed'
+    defaultStyle: 'mixed',      // 'book' | 'mixed' | 'creative' – how much the AI invents
+    speechRate: 0.9,
     setupDone: false,
   };
 
@@ -55,6 +58,9 @@ window.SQ = window.SQ || {};
     set.stats.quiz = Array.isArray(set.stats.quiz) ? set.stats.quiz : [];
     set.stats.practice = Array.isArray(set.stats.practice) ? set.stats.practice : [];
     set.stats.flashcards = set.stats.flashcards || { reviewed: 0 };
+    set.stats.words = Array.isArray(set.stats.words) ? set.stats.words : [];
+    set.seen = set.seen || {};
+    if (set.words && !Array.isArray(set.words.pairs)) set.words = null;
     set.chat = Array.isArray(set.chat) ? set.chat : [];
     set.thumbs = Array.isArray(set.thumbs) ? set.thumbs : [];
     set.analysis = set.analysis || {};
@@ -120,6 +126,28 @@ window.SQ = window.SQ || {};
       del: (id) => idb('readwrite', (st) => st.delete(id)),
     },
 
+    /** Remember what has been asked so the AI can invent new questions instead of repeating. */
+    remember(set, key, texts) {
+      set.seen = set.seen || {};
+      set.seen[key] = [...(set.seen[key] || []), ...texts.filter(Boolean)].slice(-150);
+    },
+
+    // ---------- Daily streak ----------
+    recordActivity() {
+      const day = new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD in local time
+      const days = read(KEY_ACTIVITY, []);
+      if (!days.includes(day)) { days.push(day); write(KEY_ACTIVITY, days.slice(-400)); }
+    },
+    streak() {
+      const days = new Set(read(KEY_ACTIVITY, []));
+      const d = new Date();
+      const key = () => d.toLocaleDateString('sv-SE');
+      if (!days.has(key())) d.setDate(d.getDate() - 1); // a streak is still alive until the day is over
+      let n = 0;
+      while (days.has(key())) { n++; d.setDate(d.getDate() - 1); }
+      return { days: n, today: days.has(new Date().toLocaleDateString('sv-SE')) };
+    },
+
     exportData() {
       return { app: 'smartquestions', version: 1, exportedAt: new Date().toISOString(), sets };
     },
@@ -142,6 +170,7 @@ window.SQ = window.SQ || {};
     clearAll() {
       localStorage.removeItem(KEY_SETTINGS);
       localStorage.removeItem(KEY_SETS);
+      localStorage.removeItem(KEY_ACTIVITY);
       try { indexedDB.deleteDatabase('smartquestions'); } catch { /* ignore */ }
     },
   };

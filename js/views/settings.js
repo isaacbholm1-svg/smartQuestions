@@ -76,6 +76,11 @@ window.SQ = window.SQ || {};
             <div class="field"><span>${esc(t('settings.defaultDifficulty'))}</span>
               ${SQ.ui.segmented('difficulty', ['easy', 'medium', 'hard', 'mixed'].map((v) => ({ value: v, label: t('gen.diff.' + v) })), st.defaultDifficulty)}</div>
           </div>
+          <div class="field"><span>${esc(t('settings.defaultStyle'))}</span>
+            ${SQ.ui.segmented('style', ['book', 'mixed', 'creative'].map((v) => ({ value: v, label: t('gen.style.' + v) })), st.defaultStyle || 'mixed')}
+            <small class="muted">${esc(t('gen.styleHelp'))}</small></div>
+          ${SQ.words.canSpeak() ? `<div class="field"><span>${esc(t('settings.speechRate'))}</span>
+            ${SQ.ui.segmented('speechRate', [{ value: '0.7', label: t('settings.speechSlow') }, { value: '0.9', label: t('settings.fontMd') }, { value: '1.1', label: t('settings.speechFast') }], String(st.speechRate || 0.9))}</div>` : ''}
         </section>
 
         <section class="card settings-section">
@@ -85,6 +90,7 @@ window.SQ = window.SQ || {};
             <button class="btn ghost" data-export>${icon('download')} ${esc(t('settings.export'))}</button>
             <label class="btn ghost">${icon('upload')} ${esc(t('settings.import'))}<input type="file" accept="application/json,.json" class="visually-hidden" data-import></label>
             <button class="btn ghost" data-example>${icon('sparkle')} ${esc(t('home.tryExample'))}</button>
+            <button class="btn ghost" data-example-words>${icon('translate')} ${esc(t('home.tryWords'))}</button>
             <button class="btn ghost" data-setup>${icon('refresh')} ${esc(t('settings.rerunSetup'))}</button>
             <button class="btn ghost danger-text" data-reset>${icon('trash')} ${esc(t('settings.reset'))}</button>
           </div>
@@ -105,6 +111,8 @@ window.SQ = window.SQ || {};
       SQ.ui.bindSegmented(main, 'theme', (v) => { SQ.store.saveSettings({ theme: v }); SQ.app.applySettings(); saved(); });
       SQ.ui.bindSegmented(main, 'fontSize', (v) => { SQ.store.saveSettings({ fontSize: v }); SQ.app.applySettings(); saved(); });
       SQ.ui.bindSegmented(main, 'difficulty', (v) => { SQ.store.saveSettings({ defaultDifficulty: v }); saved(); });
+      SQ.ui.bindSegmented(main, 'style', (v) => { SQ.store.saveSettings({ defaultStyle: v }); saved(); });
+      SQ.ui.bindSegmented(main, 'speechRate', (v) => { SQ.store.saveSettings({ speechRate: Number(v) }); SQ.words.speak(t('settings.speechTest'), SQ.store.settings.lang === 'sv' ? 'svenska' : 'english'); });
       SQ.ui.bindAccent(main, (v) => { SQ.store.saveSettings({ accent: v }); SQ.app.applySettings(); });
 
       main.querySelectorAll('[data-set]').forEach((el) => {
@@ -189,11 +197,11 @@ window.SQ = window.SQ || {};
         }
       });
 
-      main.querySelector('[data-example]').addEventListener('click', () => {
-        const set = SQ.demo.createExampleSet();
+      [['[data-example]', 'math'], ['[data-example-words]', 'words']].forEach(([sel, kind]) => main.querySelector(sel).addEventListener('click', () => {
+        const set = SQ.demo.createExampleSet(kind);
         SQ.store.saveSet(set);
         location.hash = `#/set/${set.id}`;
-      });
+      }));
 
       main.querySelector('[data-setup]').addEventListener('click', () => {
         SQ.store.saveSettings({ setupDone: false });

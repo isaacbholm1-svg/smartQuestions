@@ -10,6 +10,7 @@ window.SQ = window.SQ || {};
     list: [
       { key: 'quiz', icon: 'target', color: '#7C5CFF' },
       { key: 'flashcards', icon: 'cards', color: '#F7931E' },
+      { key: 'words', icon: 'translate', color: '#E8590C' },
       { key: 'practice', icon: 'pencil', color: '#00A884' },
       { key: 'summary', icon: 'doc', color: '#0984E3' },
       { key: 'chat', icon: 'chat', color: '#E84393' },
@@ -34,8 +35,9 @@ window.SQ = window.SQ || {};
   }
 
   const DIFFS = () => ['easy', 'medium', 'hard', 'mixed'].map((v) => ({ value: v, label: t('gen.diff.' + v) }));
+  const STYLES = () => ['book', 'mixed', 'creative'].map((v) => ({ value: v, label: t('gen.style.' + v) }));
 
-  function optionsPanel({ count = true, difficulty = true, existing = false, defaultCount } = {}) {
+  function optionsPanel({ count = true, difficulty = true, style = true, existing = false, defaultCount } = {}) {
     const s = SQ.store.settings;
     const dc = defaultCount || s.defaultCount;
     const counts = [5, 10, 15, 20, 25, 30];
@@ -47,6 +49,8 @@ window.SQ = window.SQ || {};
         ${count ? `<label class="field"><span>${esc(t('gen.count'))}</span><select data-opt="count">${counts.sort((a, b) => a - b).map((n) => `<option ${n === dc ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
         ${difficulty ? `<div class="field"><span>${esc(t('gen.difficulty'))}</span>${SQ.ui.segmented('difficulty', DIFFS(), s.defaultDifficulty)}</div>` : ''}
       </div>` : ''}
+      ${style ? `<div class="field"><span>${esc(t('gen.style'))}</span>${SQ.ui.segmented('style', STYLES(), s.defaultStyle || 'mixed')}
+        <small class="muted">${esc(t('gen.styleHelp'))}</small></div>` : ''}
       <label class="field"><span>${esc(t('gen.focus'))} <em>${esc(t('common.optional'))}</em></span>
         <input data-opt="focus" maxlength="300" placeholder="${esc(t('gen.focusPh'))}"></label>
       <div class="row end">
@@ -61,6 +65,7 @@ window.SQ = window.SQ || {};
     return {
       count: Number(root.querySelector('[data-opt="count"]')?.value) || s.defaultCount,
       difficulty: SQ.ui.segValue(root, 'difficulty', s.defaultDifficulty),
+      style: SQ.ui.segValue(root, 'style', s.defaultStyle || 'mixed'),
       focus: root.querySelector('[data-opt="focus"]')?.value.trim() || '',
     };
   }
@@ -73,7 +78,9 @@ window.SQ = window.SQ || {};
         const all = (await SQ.store.images.get(set.id)) || [];
         images = all.filter((im) => im.type !== 'info').slice(0, 6);
       }
-      const result = await SQ.ai[key](set, opts, images, b.signal);
+      const avoid = [...(set.seen[key] || []), ...itemTexts(key, set[key])];
+      const result = await SQ.ai[key](set, { ...opts, avoid: [...new Set(avoid)] }, images, b.signal);
+      SQ.store.remember(set, key, itemTexts(key, set[key]));
       set[key] = { ...result, generatedAt: Date.now(), options: opts };
       SQ.store.saveSet(set);
       toast(t('gen.done'), 'success');
@@ -86,11 +93,28 @@ window.SQ = window.SQ || {};
     }
   }
 
+  /** The question texts of generated content, used to avoid repeats next time. */
+  function itemTexts(key, data) {
+    if (!data) return [];
+    if (key === 'quiz') return (data.questions || []).map((q) => q.question);
+    if (key === 'flashcards') return (data.cards || []).map((c) => c.front);
+    if (key === 'practice') return (data.exercises || []).map((e) => e.prompt);
+    return [];
+  }
+
+  /** Invent a fresh batch with the same settings as last time and start right away. */
+  async function keepGoing(set, key, startFn) {
+    const s = SQ.store.settings;
+    const opts = { count: s.defaultCount, difficulty: s.defaultDifficulty, style: s.defaultStyle || 'mixed', focus: '', ...((set[key] && set[key].options) || {}) };
+    if (await runGenerate(set, key, opts)) startFn();
+  }
+
   function bindGenerator(main, set, key, { onDone, onCancel, existing }) {
     const body = main.querySelector('[data-body]');
-    const panelOpts = key === 'summary' ? { count: false, difficulty: false } : key === 'flashcards' ? { difficulty: false } : {};
+    const panelOpts = key === 'summary' ? { count: false, difficulty: false, style: false } : key === 'flashcards' ? { difficulty: false } : {};
     body.innerHTML = optionsPanel({ existing, ...panelOpts });
     SQ.ui.bindSegmented(body, 'difficulty', () => {});
+    SQ.ui.bindSegmented(body, 'style', () => {});
     const cancel = body.querySelector('[data-cancel-gen]');
     if (cancel) cancel.addEventListener('click', onCancel);
     body.querySelector('[data-generate]').addEventListener('click', async () => {
@@ -124,6 +148,8 @@ window.SQ = window.SQ || {};
     document.addEventListener('keydown', fn);
     return () => document.removeEventListener('keydown', fn);
   }
+
+  SQ.modes.helpers = { shell, resultCard, introCard, useKeys, isTyping, praise, optionsPanel, readOptions };
 
   // =====================================================================
   // QUIZ
@@ -204,6 +230,7 @@ window.SQ = window.SQ || {};
       set.stats.quiz.push({ at: Date.now(), score: S.score, total });
       set.stats.quiz = set.stats.quiz.slice(-30);
       SQ.store.saveSet(set);
+      SQ.store.recordActivity();
       body.innerHTML = resultCard(S.score, total) +
         (S.wrong.length ? `<section class="card"><h2 class="h3">${esc(t('quiz.review'))}</h2><ol class="review">${S.wrong.map(({ q, chosen }) => `
           <li><p class="q">${SQ.ui.text(q.question)}</p>
@@ -211,11 +238,13 @@ window.SQ = window.SQ || {};
             <p class="ok-text">${icon('check')} ${SQ.ui.text(q.options[q.correctIndex])}</p>
             ${q.explanation ? `<p class="muted small">${SQ.ui.text(q.explanation)}</p>` : ''}</li>`).join('')}</ol></section>` : '') +
         `<div class="row center wrap">
-          <button class="btn primary" data-again>${icon('refresh')} ${esc(t('common.tryAgain'))}</button>
-          <button class="btn ghost" data-regen>${icon('sparkle')} ${esc(t('gen.newQuestions'))}</button>
+          <button class="btn primary" data-more>${icon('sparkle')} ${esc(t('gen.keepGoing'))}</button>
+          <button class="btn ghost" data-again>${icon('refresh')} ${esc(t('common.tryAgain'))}</button>
+          <button class="btn ghost" data-regen>${icon('sliders')} ${esc(t('gen.newQuestions'))}</button>
           <a class="btn ghost" href="#/set/${esc(set.id)}">${icon('arrowLeft')} ${esc(t('common.backToSet'))}</a>
         </div>`;
       S = null;
+      body.querySelector('[data-more]').addEventListener('click', () => keepGoing(set, 'quiz', start));
       body.querySelector('[data-again]').addEventListener('click', start);
       body.querySelector('[data-regen]').addEventListener('click', () => bindGenerator(main, set, 'quiz', { onDone: intro, onCancel: intro, existing: true }));
     }
@@ -324,6 +353,7 @@ window.SQ = window.SQ || {};
     }
 
     function done() {
+      SQ.store.recordActivity();
       const perfect = S.again === 0;
       if (perfect) SQ.ui.confetti();
       body.innerHTML = `<section class="card result">
@@ -563,17 +593,20 @@ window.SQ = window.SQ || {};
       set.stats.practice.push({ at: Date.now(), score: S.score, total });
       set.stats.practice = set.stats.practice.slice(-30);
       SQ.store.saveSet(set);
+      SQ.store.recordActivity();
       const wrong = S.results.filter((r) => !r.correct);
       body.innerHTML = resultCard(S.score, total) +
         (wrong.length ? `<section class="card"><h2 class="h3">${esc(t('practice.review'))}</h2><ol class="review">${wrong.map(({ ex }) => `
           <li><p class="q">${SQ.ui.text(ex.prompt)}</p><p class="ok-text">${icon('check')} ${SQ.ui.text(answerText(ex))}</p>
           ${ex.solution ? `<details><summary>${esc(t('practice.showSolution'))}</summary><p class="small">${SQ.ui.text(ex.solution)}</p></details>` : ''}</li>`).join('')}</ol></section>` : '') +
         `<div class="row center wrap">
-          <button class="btn primary" data-again>${icon('refresh')} ${esc(t('common.tryAgain'))}</button>
-          <button class="btn ghost" data-regen>${icon('sparkle')} ${esc(t('gen.newExercises'))}</button>
+          <button class="btn primary" data-more>${icon('sparkle')} ${esc(t('gen.keepGoingEx'))}</button>
+          <button class="btn ghost" data-again>${icon('refresh')} ${esc(t('common.tryAgain'))}</button>
+          <button class="btn ghost" data-regen>${icon('sliders')} ${esc(t('gen.newExercises'))}</button>
           <a class="btn ghost" href="#/set/${esc(set.id)}">${icon('arrowLeft')} ${esc(t('common.backToSet'))}</a>
         </div>`;
       S = null;
+      body.querySelector('[data-more]').addEventListener('click', () => keepGoing(set, 'practice', start));
       body.querySelector('[data-again]').addEventListener('click', start);
       body.querySelector('[data-regen]').addEventListener('click', () => bindGenerator(main, set, 'practice', { onDone: intro, onCancel: intro, existing: true }));
     }

@@ -27,7 +27,13 @@ window.SQ = window.SQ || {};
       title: STR, subject: STR, emoji: STR, bookLanguage: STR, summary: STR,
       topics: arr(STR), keyFacts: arr(STR), content: STR,
       exercises: arr(obj({ label: STR, instruction: STR, kind: enumOf(EX_KINDS), answer: STR }, ['instruction', 'kind'])),
-    }, ['title', 'subject', 'emoji', 'summary', 'topics', 'keyFacts', 'content', 'exercises']),
+      vocabFrom: STR, vocabTo: STR,
+      vocabulary: arr(obj({ term: STR, translation: STR })),
+    }, ['title', 'subject', 'emoji', 'summary', 'topics', 'keyFacts', 'content', 'exercises', 'vocabulary']),
+    words: obj({
+      from: STR, to: STR,
+      pairs: arr(obj({ term: STR, translation: STR, example: STR }, ['term', 'translation'])),
+    }, ['from', 'to', 'pairs']),
     quiz: obj({
       questions: arr(obj({ question: STR, options: arr(STR), correctIndex: INT, explanation: STR })),
     }),
@@ -185,6 +191,10 @@ window.SQ = window.SQ || {};
       lines.push('Exercises found in the book:\n' + a.exercises.slice(0, 40).map((e, i) =>
         `${e.label || i + 1}. [${e.kind}] ${e.instruction}${e.answer ? ` (answer: ${e.answer})` : ''}`).join('\n'));
     }
+    const words = (set.words && set.words.pairs) || [];
+    if (words.length) {
+      lines.push(`Vocabulary list (${set.words.from || '?'} → ${set.words.to || '?'}):\n` + words.slice(0, 80).map((w) => `- ${w.term} = ${w.translation}`).join('\n'));
+    }
     return `=== STUDY MATERIAL ===\n${lines.join('\n\n')}\n=== END ===`;
   }
 
@@ -197,7 +207,20 @@ window.SQ = window.SQ || {};
     auto: 'not specified – decide yourself whether it has facts/theory, exercises or both',
     info: 'facts / theory to learn',
     exercises: 'exercises / tasks ("uppgifter") to practise',
+    words: 'a vocabulary / word list ("glosor") – words with translations, often in two columns',
   };
+
+  /** Extra prompt lines for "invent new questions": style + things not to repeat. */
+  function freshness(opts, label) {
+    const out = [];
+    if (opts && opts.style === 'book') out.push('Style: stay close to the book – use its own facts, examples and wording.');
+    else if (opts && opts.style === 'creative') out.push('Style: be creative! Invent NEW questions inspired by the book: new real-life situations, examples, comparisons, "what if" and "why" questions that use the same knowledge. Do not copy sentences from the book.');
+    else out.push('Style: mix questions close to the book with new, invented ones inspired by it (new situations and examples).');
+    const avoid = ((opts && opts.avoid) || []).filter(Boolean).slice(-80);
+    if (avoid.length) out.push(`Do NOT repeat or just rephrase any of these earlier ${label} – write completely new ones:\n` + avoid.map((q) => `- ${String(q).slice(0, 160)}`).join('\n'));
+    return out.join('\n\n');
+  }
+  const tempFor = (opts, base) => (opts && opts.style === 'creative' ? Math.max(base, 1) : opts && opts.style === 'book' ? Math.min(base, 0.5) : base);
 
   // ---------- Validation ----------
   const str = (v) => (v == null ? '' : String(v)).trim();
@@ -284,6 +307,7 @@ window.SQ = window.SQ || {};
       '2. "exercises": list EVERY exercise / task ("uppgift") on the pages with its printed number as "label", the complete instruction as "instruction" (book\'s language), the "kind", and the "answer" if it is printed or you can solve it with confidence. Empty list if there are none.',
       `3. "summary" (2–4 friendly sentences), "topics" (3–8) and "keyFacts" (5–12) in ${outLang()}.`,
       `4. "title" (short) and "subject" in ${outLang()} unless the student gave them; "emoji": ONE emoji that fits the subject; "bookLanguage": the language of the book.`,
+      '5. "vocabulary": if the pages contain word lists / glossaries / "glosor" (often two columns, a word and its translation on each line), extract EVERY pair in order: "term" = the word in the language being learnt, "translation" = the translation. Keep the exact spelling. Also set "vocabFrom" and "vocabTo" to the two language names written in ' + outLang() + ' (e.g. "Engelska" and "Svenska"). Empty list if there is no word list.',
     ].join('\n') });
     const data = await generateJSON({ parts, schema: SCHEMAS.analysis, system: systemPrompt(), temperature: 0.3, signal });
     return {
@@ -292,6 +316,8 @@ window.SQ = window.SQ || {};
       topics: (data.topics || []).map(str).filter(Boolean), keyFacts: (data.keyFacts || []).map(str).filter(Boolean),
       content: str(data.content),
       exercises: (data.exercises || []).map((e) => ({ label: str(e.label), instruction: str(e.instruction), kind: EX_KINDS.includes(e.kind) ? e.kind : 'other', answer: str(e.answer) })).filter((e) => e.instruction),
+      vocabFrom: str(data.vocabFrom), vocabTo: str(data.vocabTo),
+      vocabulary: (data.vocabulary || []).map((v) => ({ term: str(v.term), translation: str(v.translation) })).filter((v) => v.term && v.translation),
     };
   }
 
@@ -304,9 +330,10 @@ window.SQ = window.SQ || {};
       `Create a multiple-choice quiz with exactly ${opts.count} questions.`,
       `Difficulty: ${DIFFICULTY[opts.difficulty] || DIFFICULTY.mixed}.`,
       focusLine(opts),
+      freshness(opts, 'questions'),
       'Rules: 4 options per question with exactly one correct ("correctIndex", 0-based). Distractors must be plausible and based on common misconceptions. Mix facts, understanding and application. No duplicate questions. "explanation": 1–3 sentences on why the answer is right. Vary the position of the correct answer.',
     ].filter(Boolean).join('\n\n');
-    return cleanQuiz(await generateJSON({ parts: [{ text: prompt }], schema: SCHEMAS.quiz, system: systemPrompt(), signal }));
+    return cleanQuiz(await generateJSON({ parts: [{ text: prompt }], schema: SCHEMAS.quiz, system: systemPrompt(), temperature: tempFor(opts, 0.8), signal }));
   }
 
   async function flashcards(set, opts, images, signal) {
@@ -315,9 +342,10 @@ window.SQ = window.SQ || {};
       contextText(set),
       `Create exactly ${opts.count} flashcards that cover the most important content and the student's learning goal.`,
       focusLine(opts),
+      freshness(opts, 'flashcards'),
       '"front": a term, concept or short question. "back": a clear, concise answer (max about 30 words). "hint": a short clue that does not give the answer away. No duplicates.',
     ].filter(Boolean).join('\n\n');
-    return cleanFlashcards(await generateJSON({ parts: [{ text: prompt }], schema: SCHEMAS.flashcards, system: systemPrompt(), signal }));
+    return cleanFlashcards(await generateJSON({ parts: [{ text: prompt }], schema: SCHEMAS.flashcards, system: systemPrompt(), temperature: tempFor(opts, 0.7), signal }));
   }
 
   async function practice(set, opts, images, signal) {
@@ -328,6 +356,7 @@ window.SQ = window.SQ || {};
       `Create ${opts.count} NEW practice exercises modelled on the book's exercises: same style, format, skills and difficulty progression, but with different numbers, names and examples so answers cannot be copied. If the book has no exercises, write exercises in the typical style for this subject and level that train the learning goal.`,
       `Difficulty: ${DIFFICULTY[opts.difficulty] || DIFFICULTY.mixed}.`,
       focusLine(opts),
+      freshness(opts, 'exercises'),
       'Choose the best interactive "type" for each exercise:',
       '- "numeric": the answer is one number. "answer" = the number with "." as decimal separator; "unit" (e.g. "kr", "cm", "%") if any; "tolerance" = allowed absolute error (0 for exact, e.g. 0.05 when rounding to one decimal).',
       '- "multiple_choice": 3–5 "options" and "correctIndex" (0-based); "answer" = the correct option text.',
@@ -338,7 +367,33 @@ window.SQ = window.SQ || {};
       'Always include: "hint" (a nudge, not the answer), "solution" (clear step-by-step solution), "basedOn" (label of the book exercise it is modelled on, or "").',
     ].filter(Boolean).join('\n\n');
     const parts = [...imageParts(images), { text: prompt }];
-    return cleanPractice(await generateJSON({ parts, schema: SCHEMAS.practice, system: systemPrompt(), signal }));
+    return cleanPractice(await generateJSON({ parts, schema: SCHEMAS.practice, system: systemPrompt(), temperature: tempFor(opts, 0.8), signal }));
+  }
+
+  function cleanWords(data) {
+    const seen = new Set();
+    const pairs = (data.pairs || [])
+      .map((p) => ({ id: SQ.ui.uid(), term: str(p.term), translation: str(p.translation), example: str(p.example), box: 1 }))
+      .filter((p) => p.term && p.translation && !seen.has(p.term.toLowerCase()) && seen.add(p.term.toLowerCase()));
+    if (!pairs.length) throw new AIError('parse');
+    return { from: str(data.from), to: str(data.to), pairs };
+  }
+
+  async function words(set, opts, signal) {
+    if (isDemo()) return cleanWords(await SQ.demo.words(set, signal));
+    const w = set.words || {};
+    const existing = (w.pairs || []).map((p) => p.term);
+    const prompt = [
+      contextText(set),
+      `Create ${opts.count} NEW vocabulary pairs for this student (a word or short phrase and its translation).`,
+      w.from && w.to
+        ? `Languages: "term" in ${w.from}, "translation" in ${w.to}. Return "from" = "${w.from}" and "to" = "${w.to}".`
+        : `If the material is a language textbook, "term" is in the language being learnt and "translation" in ${outLang()}. Otherwise use the subject's key terms with translations between English and Swedish. Set "from" and "to" to the language names written in ${outLang()}.`,
+      'Pick words that fit the chapter\'s theme and level: useful everyday words, key terms and common phrases. Add a short, simple "example" sentence using the term (in the term\'s language).',
+      focusLine(opts),
+      existing.length ? 'Do NOT include these words the student already has:\n' + existing.slice(0, 150).join(', ') : '',
+    ].filter(Boolean).join('\n\n');
+    return cleanWords(await generateJSON({ parts: [{ text: prompt }], schema: SCHEMAS.words, system: systemPrompt(), temperature: 0.8, signal }));
   }
 
   async function summary(set, opts, images, signal) {
@@ -438,8 +493,8 @@ window.SQ = window.SQ || {};
   };
 
   SQ.ai = {
-    AIError, isDemo, listModels, pickModel, errorMessage, analyze, quiz, flashcards, practice, summary, chat, grade, contextText,
-    clean: { quiz: cleanQuiz, flashcards: cleanFlashcards, practice: cleanPractice, summary: cleanSummary },
+    AIError, isDemo, listModels, pickModel, errorMessage, analyze, quiz, flashcards, practice, summary, chat, grade, contextText, words,
+    clean: { quiz: cleanQuiz, flashcards: cleanFlashcards, practice: cleanPractice, summary: cleanSummary, words: cleanWords },
   };
   SQ.grading = grading;
 })(window.SQ);

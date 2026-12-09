@@ -20,6 +20,7 @@ window.SQ = window.SQ || {};
     const badges = [
       s.quiz && [icon('target'), s.quiz.questions.length],
       s.flashcards && [icon('cards'), s.flashcards.cards.length],
+      s.words && s.words.pairs.length && [icon('translate'), s.words.pairs.length],
       s.practice && [icon('pencil'), s.practice.exercises.length],
       s.summary && [icon('doc'), '✓'],
     ].filter(Boolean);
@@ -47,6 +48,7 @@ window.SQ = window.SQ || {};
       <div class="row center wrap">
         <a class="btn primary lg" href="#/new">${icon('camera')} ${esc(t('home.newSet'))}</a>
         <button class="btn ghost lg" data-example>${icon('sparkle')} ${esc(t('home.tryExample'))}</button>
+        <button class="btn ghost lg" data-example-words>${icon('translate')} ${esc(t('home.tryWords'))}</button>
       </div>
     </section>`;
   }
@@ -55,12 +57,14 @@ window.SQ = window.SQ || {};
     const st = SQ.store.settings;
     const sets = SQ.store.sets();
     const greet = st.name ? t('home.greetName', { name: st.name }) : t('home.greet');
+    const streak = SQ.store.streak();
 
     main.innerHTML = `
       <section class="hero">
         <div>
           <h1>${esc(greet)} 👋</h1>
           <p class="muted">${esc(t('home.subtitle'))}</p>
+          ${streak.days ? `<p class="streak ${streak.today ? 'done' : ''}">${icon('flame')} ${esc(t(streak.days === 1 ? 'home.streak1' : 'home.streak', { n: streak.days }))}${streak.today ? '' : ` · <span>${esc(t('home.streakKeep'))}</span>`}</p>` : ''}
         </div>
         ${sets.length ? `<a class="btn primary lg" href="#/new">${icon('camera')} ${esc(t('home.newSet'))}</a>` : ''}
       </section>
@@ -71,11 +75,13 @@ window.SQ = window.SQ || {};
         : empty()}
     `;
 
-    const ex = main.querySelector('[data-example]');
-    if (ex) ex.addEventListener('click', () => {
-      const set = SQ.demo.createExampleSet();
-      SQ.store.saveSet(set);
-      location.hash = `#/set/${set.id}`;
+    [['[data-example]', 'math'], ['[data-example-words]', 'words']].forEach(([sel, kind]) => {
+      const b = main.querySelector(sel);
+      if (b) b.addEventListener('click', () => {
+        const set = SQ.demo.createExampleSet(kind);
+        SQ.store.saveSet(set);
+        location.hash = `#/set/${set.id}`;
+      });
     });
   };
 })(window.SQ);
