@@ -1,0 +1,148 @@
+/* SmartQuestions – local storage (settings + study sets) and IndexedDB (page photos) */
+window.SQ = window.SQ || {};
+(function (SQ) {
+  'use strict';
+
+  const KEY_SETTINGS = 'sq.settings.v1';
+  const KEY_SETS = 'sq.sets.v1';
+
+  const DEFAULTS = {
+    lang: null,                 // 'sv' | 'en' (detected on first run)
+    contentLang: 'auto',        // 'auto' (= app language) | 'sv' | 'en' | 'book'
+    theme: 'auto',              // 'auto' | 'light' | 'dark'
+    accent: '#6C5CE7',
+    fontSize: 'md',             // 'sm' | 'md' | 'lg'
+    animations: true,
+    name: '',
+    apiKey: '',
+    model: 'gemini-2.5-flash',
+    models: [],                 // cached list from the API
+    defaultCount: 10,
+    defaultDifficulty: 'mixed', // 'easy' | 'medium' | 'hard' | 'mixed'
+    setupDone: false,
+  };
+
+  function read(key, fallback) {
+    try {
+      const v = localStorage.getItem(key);
+      return v ? JSON.parse(v) : fallback;
+    } catch { return fallback; }
+  }
+
+  function write(key, value) {
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      console.error(e);
+      if (SQ.ui) SQ.ui.toast(SQ.t('errors.storageFull'), 'error', 6000);
+      return false;
+    }
+  }
+
+  const settings = Object.assign({}, DEFAULTS, read(KEY_SETTINGS, {}));
+  if (!settings.lang || !['sv', 'en'].includes(settings.lang)) {
+    settings.lang = (navigator.language || '').toLowerCase().startsWith('sv') ? 'sv' : 'en';
+  }
+  if (!/^#[0-9a-f]{6}$/i.test(settings.accent)) settings.accent = DEFAULTS.accent;
+
+  let sets = read(KEY_SETS, []);
+  if (!Array.isArray(sets)) sets = [];
+
+  /** Make sure older / imported sets have every field the app expects. */
+  function normalize(set) {
+    set.stats = set.stats || {};
+    set.stats.quiz = Array.isArray(set.stats.quiz) ? set.stats.quiz : [];
+    set.stats.practice = Array.isArray(set.stats.practice) ? set.stats.practice : [];
+    set.stats.flashcards = set.stats.flashcards || { reviewed: 0 };
+    set.chat = Array.isArray(set.chat) ? set.chat : [];
+    set.thumbs = Array.isArray(set.thumbs) ? set.thumbs : [];
+    set.analysis = set.analysis || {};
+    return set;
+  }
+  sets.forEach(normalize);
+
+  // ---------- IndexedDB for full-size page photos ----------
+  let dbPromise = null;
+  function db() {
+    if (!dbPromise) {
+      dbPromise = new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open('smartquestions', 1);
+        req.onupgradeneeded = () => req.result.createObjectStore('images');
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    return dbPromise;
+  }
+
+  async function idb(mode, fn) {
+    const d = await db();
+    return new Promise((resolve, reject) => {
+      const tx = d.transaction('images', mode);
+      const req = fn(tx.objectStore('images'));
+      tx.oncomplete = () => resolve(req ? req.result : undefined);
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+  }
+
+  SQ.store = {
+    settings,
+    DEFAULTS,
+    normalize,
+
+    saveSettings(patch) {
+      Object.assign(settings, patch);
+      write(KEY_SETTINGS, settings);
+    },
+
+    sets() { return sets.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); },
+    getSet(id) { return sets.find((s) => s.id === id) || null; },
+
+    saveSet(set) {
+      set.updatedAt = Date.now();
+      const i = sets.findIndex((s) => s.id === set.id);
+      if (i >= 0) sets[i] = set; else sets.push(normalize(set));
+      return write(KEY_SETS, sets);
+    },
+
+    deleteSet(id) {
+      sets = sets.filter((s) => s.id !== id);
+      write(KEY_SETS, sets);
+      this.images.del(id).catch(() => {});
+    },
+
+    images: {
+      put: (id, imgs) => idb('readwrite', (st) => st.put(imgs, id)),
+      get: (id) => idb('readonly', (st) => st.get(id)).catch(() => null),
+      del: (id) => idb('readwrite', (st) => st.delete(id)),
+    },
+
+    exportData() {
+      return { app: 'smartquestions', version: 1, exportedAt: new Date().toISOString(), sets };
+    },
+
+    importData(data) {
+      if (!data || data.app !== 'smartquestions' || !Array.isArray(data.sets)) throw new Error('invalid');
+      let n = 0;
+      for (const s of data.sets) {
+        if (!s || typeof s.id !== 'string' || typeof s.title !== 'string') continue;
+        normalize(s);
+        s.thumbs = s.thumbs.filter((x) => SQ.ui.safeImg(x));
+        const i = sets.findIndex((x) => x.id === s.id);
+        if (i >= 0) sets[i] = s; else sets.push(s);
+        n++;
+      }
+      write(KEY_SETS, sets);
+      return n;
+    },
+
+    clearAll() {
+      localStorage.removeItem(KEY_SETTINGS);
+      localStorage.removeItem(KEY_SETS);
+      try { indexedDB.deleteDatabase('smartquestions'); } catch { /* ignore */ }
+    },
+  };
+})(window.SQ);

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>SmartQuestions</title>
+  <meta name="description" content="Turn photos of your textbook into quizzes, flashcards and exercises with Google Gemini.">
+  <meta name="theme-color" content="#6C5CE7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="SmartQuestions">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    /* Apply saved theme before first paint to avoid a flash. */
+    try {
+      var s = JSON.parse(localStorage.getItem('sq.settings.v1') || '{}'), d = document.documentElement;
+      d.dataset.theme = s.theme && s.theme !== 'auto' ? s.theme : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      if (s.accent && /^#[0-9a-f]{6}$/i.test(s.accent)) d.style.setProperty('--accent', s.accent);
+      if (s.fontSize) d.dataset.font = s.fontSize;
+      if (s.lang) d.lang = s.lang;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="brand" aria-label="SmartQuestions">
+      <img src="assets/logo.svg" alt="" width="34" height="34">
+      <span>Smart<b>Questions</b></span>
+    </a>
+    <nav id="nav" class="nav"></nav>
+    <button id="langToggle" class="lang-toggle" type="button">EN</button>
+  </header>
+
+  <main id="main" tabindex="-1"></main>
+  <div id="toasts" class="toasts"></div>
+
+  <noscript><p style="padding:2rem;text-align:center">SmartQuestions needs JavaScript. / SmartQuestions behöver JavaScript.</p></noscript>
+
+  <script src="js/i18n.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/gemini.js"></script>
+  <script src="js/demo.js"></script>
+  <script src="js/views/setup.js"></script>
+  <script src="js/views/home.js"></script>
+  <script src="js/views/create.js"></script>
+  <script src="js/views/set.js"></script>
+  <script src="js/views/modes.js"></script>
+  <script src="js/views/settings.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
