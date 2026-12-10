@@ -1,5 +1,5 @@
 /* SmartQuestions – service worker: network first, cached app shell as offline fallback. */
-const CACHE = 'sq-v2';
+const CACHE = 'sq-v3';
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'manifest.webmanifest', 'assets/logo.svg',
   'js/i18n.js', 'js/ui.js', 'js/storage.js', 'js/gemini.js', 'js/demo.js', 'js/words.js', 'js/views/words.js',

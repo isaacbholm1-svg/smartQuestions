@@ -427,7 +427,7 @@ window.SQ = window.SQ || {};
       const d = dir() === 'ba' ? 'ba' : 'ab';
       const left = round.map((p) => ({ id: p.id, text: d === 'ab' ? p.term : p.translation, lang: d === 'ab' ? W().from : W().to }));
       const right = SQ.ui.shuffle(round.map((p) => ({ id: p.id, text: d === 'ab' ? p.translation : p.term })));
-      S = { kind: 'match', left, right, sel: null, done: new Set(), mistakes: 0, start: Date.now(), total: round.length };
+      S = { kind: 'match', left, right, sel: null, done: new Set(), mistakes: 0, start: null, total: round.length };
       body.innerHTML = `<section class="card runner match">
         <div class="runner-meta"><span data-matched>${esc(t('words.matched', { n: 0, total: S.total }))}</span><span>${icon('clock')} <span data-time>0:00</span></span><span>${icon('x')} <span data-miss>0</span></span>${quitBtn()}</div>
         <p class="muted small center">${esc(t('words.matchHelp'))}</p>
@@ -438,10 +438,16 @@ window.SQ = window.SQ || {};
       </section>`;
       body.querySelectorAll('.tile').forEach((b) => b.addEventListener('click', () => tile(b)));
       stopTimer();
+    }
+
+    /** The clock starts on the first tap, not when the board appears. */
+    function startClock() {
+      if (S.start) return;
+      S.start = Date.now();
       timer = setInterval(() => {
         const el = body.querySelector('[data-time]');
-        if (el) el.textContent = fmtTime(Date.now() - S.start);
-      }, 500);
+        if (el && S && S.start) el.textContent = fmtTime(Date.now() - S.start);
+      }, 250);
     }
 
     const fmtTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -449,6 +455,7 @@ window.SQ = window.SQ || {};
 
     function tile(b) {
       if (!S || b.disabled) return;
+      startClock();
       if (!S.sel) { S.sel = b; b.classList.add('selected'); return; }
       if (S.sel === b) { b.classList.remove('selected'); S.sel = null; return; }
       if (S.sel.dataset.side === b.dataset.side) { S.sel.classList.remove('selected'); S.sel = b; b.classList.add('selected'); return; }
