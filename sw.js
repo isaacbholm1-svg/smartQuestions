@@ -1,10 +1,10 @@
 /* SmartQuestions – service worker: network first, cached app shell as offline fallback. */
-const CACHE = 'sq-v3';
+const CACHE = 'sq-v4';
 const SHELL = [
   './', 'index.html', 'css/styles.css', 'manifest.webmanifest', 'assets/logo.svg',
-  'js/i18n.js', 'js/ui.js', 'js/storage.js', 'js/gemini.js', 'js/demo.js', 'js/words.js', 'js/views/words.js',
+  'js/i18n.js', 'js/ui.js', 'js/storage.js', 'js/gemini.js', 'js/demo.js', 'js/words.js',
   'js/views/setup.js', 'js/views/home.js', 'js/views/create.js', 'js/views/set.js',
-  'js/views/modes.js', 'js/views/settings.js', 'js/app.js',
+  'js/views/modes.js', 'js/views/words.js', 'js/views/exam.js', 'js/views/pdf.js', 'js/views/settings.js', 'js/app.js',
 ];
 
 self.addEventListener('install', (e) => {

@@ -59,6 +59,9 @@ window.SQ = window.SQ || {};
     set.stats.practice = Array.isArray(set.stats.practice) ? set.stats.practice : [];
     set.stats.flashcards = set.stats.flashcards || { reviewed: 0 };
     set.stats.words = Array.isArray(set.stats.words) ? set.stats.words : [];
+    set.stats.exam = Array.isArray(set.stats.exam) ? set.stats.exam : [];
+    set.notes = typeof set.notes === 'string' ? set.notes : '';
+    if (set.color && !/^#[0-9a-f]{6}$/i.test(set.color)) set.color = '';
     set.seen = set.seen || {};
     if (set.words && !Array.isArray(set.words.pairs)) set.words = null;
     set.chat = Array.isArray(set.chat) ? set.chat : [];
@@ -104,7 +107,8 @@ window.SQ = window.SQ || {};
       write(KEY_SETTINGS, settings);
     },
 
-    sets() { return sets.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)); },
+    sets() { return sets.slice().sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0)); },
+    recentSets(n = 6) { return sets.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, n); },
     getSet(id) { return sets.find((s) => s.id === id) || null; },
 
     saveSet(set) {
@@ -126,20 +130,52 @@ window.SQ = window.SQ || {};
       del: (id) => idb('readwrite', (st) => st.delete(id)),
     },
 
+    /** 0–100: how well the set is known, from the latest results and learned cards/words. */
+    mastery(set) {
+      const parts = [];
+      const lastPct = (list) => { const l = list[list.length - 1]; return l && l.total ? (l.score / l.total) * 100 : null; };
+      const q = lastPct(set.stats.quiz); if (q !== null) parts.push(q);
+      const p = lastPct(set.stats.practice); if (p !== null) parts.push(p);
+      const e = lastPct(set.stats.exam || []); if (e !== null) parts.push(e);
+      const boxPct = (items) => (items.reduce((s, c) => s + ((c.box || 1) - 1), 0) / (items.length * 4)) * 100;
+      if (set.flashcards && set.flashcards.cards.length && set.stats.flashcards.reviewed) parts.push(boxPct(set.flashcards.cards));
+      if (set.words && set.words.pairs.length && set.stats.words.length) parts.push(boxPct(set.words.pairs));
+      return parts.length ? Math.round(parts.reduce((a, b) => a + b, 0) / parts.length) : null;
+    },
+
+    /** Totals for the home dashboard. */
+    totals() {
+      let correct = 0, learned = 0, rounds = 0;
+      for (const s of sets) {
+        for (const k of ['quiz', 'practice', 'words', 'exam']) for (const r of (s.stats[k] || [])) { correct += r.score || 0; rounds++; }
+        if (s.words) learned += s.words.pairs.filter((p) => (p.box || 1) >= 4).length;
+        if (s.flashcards) learned += s.flashcards.cards.filter((c) => (c.box || 1) >= 4).length;
+      }
+      return { sets: sets.length, correct, learned, rounds };
+    },
+
     /** Remember what has been asked so the AI can invent new questions instead of repeating. */
     remember(set, key, texts) {
       set.seen = set.seen || {};
       set.seen[key] = [...(set.seen[key] || []), ...texts.filter(Boolean)].slice(-150);
     },
 
-    // ---------- Daily streak ----------
+    // ---------- Daily activity & streak ----------
+    /** { 'YYYY-MM-DD': rounds } – older versions stored a plain list of days. */
+    activity() {
+      const raw = read(KEY_ACTIVITY, {});
+      if (Array.isArray(raw)) return Object.fromEntries(raw.map((d) => [d, 1]));
+      return raw && typeof raw === 'object' ? raw : {};
+    },
     recordActivity() {
       const day = new Date().toLocaleDateString('sv-SE'); // YYYY-MM-DD in local time
-      const days = read(KEY_ACTIVITY, []);
-      if (!days.includes(day)) { days.push(day); write(KEY_ACTIVITY, days.slice(-400)); }
+      const a = this.activity();
+      a[day] = (a[day] || 0) + 1;
+      const keys = Object.keys(a).sort().slice(-400);
+      write(KEY_ACTIVITY, Object.fromEntries(keys.map((k) => [k, a[k]])));
     },
     streak() {
-      const days = new Set(read(KEY_ACTIVITY, []));
+      const days = new Set(Object.keys(this.activity()));
       const d = new Date();
       const key = () => d.toLocaleDateString('sv-SE');
       if (!days.has(key())) d.setDate(d.getDate() - 1); // a streak is still alive until the day is over

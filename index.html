@@ -11,6 +11,9 @@
   <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap">
   <link rel="stylesheet" href="css/styles.css">
   <script>
     /* Apply saved theme before first paint to avoid a flash. */
@@ -24,16 +27,20 @@
   </script>
 </head>
 <body>
-  <header class="topbar">
-    <a href="#/" class="brand" aria-label="SmartQuestions">
-      <img src="assets/logo.svg" alt="" width="34" height="34">
-      <span>Smart<b>Questions</b></span>
-    </a>
-    <nav id="nav" class="nav"></nav>
-    <button id="langToggle" class="lang-toggle" type="button">EN</button>
-  </header>
-
-  <main id="main" tabindex="-1"></main>
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="SmartQuestions"></aside>
+    <div class="app-main">
+      <header class="topbar">
+        <a href="#/" class="brand" aria-label="SmartQuestions">
+          <img src="assets/logo.svg" alt="" width="34" height="34">
+          <span>Smart<b>Questions</b></span>
+        </a>
+        <button id="langToggle" class="lang-toggle" type="button" data-lang-toggle>EN</button>
+      </header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+  </div>
+  <nav id="nav" class="bottom-nav"></nav>
   <div id="toasts" class="toasts"></div>
 
   <noscript><p style="padding:2rem;text-align:center">SmartQuestions needs JavaScript. / SmartQuestions behöver JavaScript.</p></noscript>
@@ -50,6 +57,8 @@
   <script src="js/views/set.js"></script>
   <script src="js/views/modes.js"></script>
   <script src="js/views/words.js"></script>
+  <script src="js/views/exam.js"></script>
+  <script src="js/views/pdf.js"></script>
   <script src="js/views/settings.js"></script>
   <script src="js/app.js"></script>
 </body>

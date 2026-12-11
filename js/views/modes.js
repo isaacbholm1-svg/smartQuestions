@@ -14,6 +14,8 @@ window.SQ = window.SQ || {};
       { key: 'practice', icon: 'pencil', color: '#00A884' },
       { key: 'summary', icon: 'doc', color: '#0984E3' },
       { key: 'chat', icon: 'chat', color: '#E84393' },
+      { key: 'exam', icon: 'exam', color: '#D63031' },
+      { key: 'pdf', icon: 'pdf', color: '#2D3436' },
     ],
   };
 
@@ -149,7 +151,7 @@ window.SQ = window.SQ || {};
     return () => document.removeEventListener('keydown', fn);
   }
 
-  SQ.modes.helpers = { shell, resultCard, introCard, useKeys, isTyping, praise, optionsPanel, readOptions };
+  SQ.modes.helpers = { shell, resultCard, introCard, useKeys, isTyping, praise, optionsPanel, readOptions, runGenerate, itemTexts };
 
   // =====================================================================
   // QUIZ

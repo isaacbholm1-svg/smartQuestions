@@ -92,6 +92,16 @@ window.SQ = window.SQ || {};
     translate: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
     flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
     graduation: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+    pin: '<path d="M9 4h6l-1 5 4 4H6l4-4-1-5z"/><path d="M12 13v8"/>',
+    search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+    pdf: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+    share: '<path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>',
+    chevUp: '<path d="m6 15 6-6 6 6"/>',
+    chevDown: '<path d="m6 9 6 6 6-6"/>',
+    exam: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m9 12 2 2 4-4"/><path d="M9 17h6"/>',
+    external: '<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
+    chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+    grip: '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   };
   const icon = (name, cls = '') =>
     `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
@@ -318,7 +328,73 @@ window.SQ = window.SQ || {};
     })(start);
   }
 
+  // ---------- Study set colours, customise dialog, downloads ----------
+  const SET_COLORS = ['#7C5CFF', '#0984E3', '#00A884', '#F7931E', '#E84393', '#E8590C', '#00838F', '#D63031', '#6D4C41', '#2D3436'];
+  const SET_EMOJIS = ['📘', '📗', '📕', '📙', '🧮', '🔬', '🧪', '🌍', '🏛️', '🗣️', '🇬🇧', '🇸🇪', '🇪🇸', '🇩🇪', '🇫🇷', '🎨', '🎵', '💻', '⚽', '🧠', '📐', '🌱', '⚡', '🦠'];
+
+  function setColor(set) {
+    if (set && set.color && /^#[0-9a-f]{6}$/i.test(set.color)) return set.color;
+    let h = 0;
+    for (const ch of String((set && set.id) || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return SET_COLORS[h % SET_COLORS.length];
+  }
+
+  /** Let the user pick an emoji and a colour for a study set. Resolves true when saved. */
+  function customizeDialog(set) {
+    return new Promise((resolve) => {
+      const d = document.createElement('dialog');
+      d.className = 'dialog customize';
+      const cur = setColor(set).toLowerCase();
+      d.innerHTML = `<form method="dialog">
+        <h2 class="h3">${icon('palette')} ${esc(t('set.customize'))}</h2>
+        <label class="field"><span>${esc(t('set.emoji'))}</span>
+          <div class="emoji-grid">${SET_EMOJIS.map((e) => `<button type="button" class="emoji-pick ${e === set.emoji ? 'selected' : ''}" data-emoji="${e}">${e}</button>`).join('')}</div>
+          <input data-emoji-input maxlength="4" value="${esc(set.emoji || '📘')}" aria-label="${esc(t('set.emoji'))}" class="emoji-input"></label>
+        <div class="field"><span>${esc(t('set.color'))}</span>
+          <div class="swatches">${SET_COLORS.map((c) => `<button type="button" class="swatch ${c.toLowerCase() === cur ? 'selected' : ''}" style="--c:${c}" data-color="${c}" aria-label="${c}"></button>`).join('')}</div></div>
+        <div class="row end">
+          <button value="cancel" class="btn ghost">${esc(t('common.cancel'))}</button>
+          <button value="ok" class="btn primary">${esc(t('common.save'))}</button>
+        </div></form>`;
+      let color = cur;
+      const input = d.querySelector('[data-emoji-input]');
+      d.querySelectorAll('[data-emoji]').forEach((b) => b.addEventListener('click', () => {
+        d.querySelectorAll('[data-emoji]').forEach((x) => x.classList.toggle('selected', x === b));
+        input.value = b.dataset.emoji;
+      }));
+      d.querySelectorAll('[data-color]').forEach((b) => b.addEventListener('click', () => {
+        d.querySelectorAll('[data-color]').forEach((x) => x.classList.toggle('selected', x === b));
+        color = b.dataset.color;
+      }));
+      document.body.appendChild(d);
+      d.addEventListener('close', () => {
+        const ok = d.returnValue === 'ok';
+        if (ok) {
+          set.emoji = input.value.trim().slice(0, 4) || '📘';
+          set.color = color;
+        }
+        resolve(ok);
+        d.remove();
+      });
+      d.showModal();
+    });
+  }
+
+  function download(filename, content, type = 'application/json') {
+    const blob = content instanceof Blob ? content : new Blob([content], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  const slug = (s) => String(s || 'smartquestions').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'smartquestions';
+
   SQ.ui = {
+    SET_COLORS, setColor, customizeDialog, download, slug,
     esc, text, md, icon, uid, shuffle, pickRandom, formatDate, safeImg,
     toast, confirmDialog, promptDialog, lightbox, busy, processImage,
     ACCENTS, segmented, bindSegmented, segValue, accentPicker, bindAccent, progressBar, confetti,

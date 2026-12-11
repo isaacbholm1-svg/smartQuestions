@@ -9,7 +9,7 @@ window.SQ = window.SQ || {};
   const MAX_IMAGES = 10;
   const TYPES = ['auto', 'info', 'exercises', 'words'];
 
-  SQ.views.create = function (main) {
+  SQ.views.create = function (main, focus) {
     const images = []; // { id, dataUrl, thumb, base64, mime, type }
     let processing = 0;
     let alive = true;
@@ -74,6 +74,12 @@ window.SQ = window.SQ || {};
         <button class="btn primary lg block" data-analyze>${icon('sparkle')} ${esc(t('create.analyze'))}</button>
       </div>
     `;
+
+    if (focus === 'words') {
+      const box = main.querySelector('[data-words-box]');
+      box.open = true;
+      setTimeout(() => { const ta = main.querySelector('#f-words'); if (!alive || !ta) return; box.scrollIntoView({ block: 'start', behavior: 'smooth' }); ta.focus({ preventScroll: true }); }, 50);
+    }
 
     const thumbsEl = main.querySelector('[data-thumbs]');
 
